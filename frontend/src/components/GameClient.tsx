@@ -249,7 +249,7 @@ const GameClient: React.FC = () => {
         <p>
           {t("gameType")}: {currentGameType}
         </p>
-        <p>{t("availableGamesList", { games: "pentago, tetris" })}</p>
+        <p>{t("availableGamesList", { games: "pentago, tetris, fifteen" })}</p>
       </div>
     );
   }
@@ -287,8 +287,8 @@ const GameClient: React.FC = () => {
   };
 
   const handleMoveSubmit = (move: Move) => {
-    // Handle Tetris moves directly
-    if (move.type === "tetris_move") {
+    // Handle direct move submissions
+    if (move.type === "tetris_move" || move.type === "fifteen_move") {
       sendMessage({
         type: "move",
         ...move.data,
@@ -359,7 +359,9 @@ const GameClient: React.FC = () => {
           <div style={{ marginTop: 8 }}>
             <b>{t("turn")}:</b>{" "}
             {status === "playing"
-              ? players[turn]?.name || t("unknownPlayer")
+              ? game_type === "fifteen"
+                ? t("simultaneousPlay")
+                : players[turn]?.name || t("unknownPlayer")
               : t("status.notPlaying" as any)}
           </div>
 

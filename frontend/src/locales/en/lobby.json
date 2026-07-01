@@ -43,6 +43,8 @@
   "rated": "Rated",
   "gamePentago": "Pentago",
   "gameTetris": "Tetris",
+  "gameFifteen": "Fifteen Puzzle",
+  "noTimeControl": "No time control",
   "gameHistory": "Game History",
   "yourSavedGames": "Your Saved Games",
   "noSavedGames": "No saved games yet",

@@ -52,9 +52,10 @@ const GameTimers: React.FC<GameTimersProps> = ({
   const { me, opponent } = getPlayers(players);
 
   const isMyFirstMove = firstMovePlayer === players.indexOf(me as Player);
+  const isPreviewPhase = gameType === "fifteen";
 
   // For Tetris, only show move timer (no disconnect timer since time per move is already limited)
-  const showMainTimers = gameType !== "tetris";
+  const showMainTimers = gameType !== "tetris" && gameType !== "fifteen";
   const showDisconnectTimer = gameType !== "tetris";
 
   return (
@@ -66,13 +67,19 @@ const GameTimers: React.FC<GameTimersProps> = ({
       {/* Таймер первого хода */}
       {status === GAME_STATUS.FIRST_MOVE && firstMoveTimer > 0 && (
         <FirstMoveTimerContainer $isPlayerTurn={isMyFirstMove}>
-          <FirstMoveTimerText>{t("firstMoveTimer")}</FirstMoveTimerText>
+          <FirstMoveTimerText>
+            {isPreviewPhase ? t("previewTimer") : t("firstMoveTimer")}
+          </FirstMoveTimerText>
           <PlayerTimerRow>
             <FirstMoveTimerValue $isPlayerTurn={isMyFirstMove}>
               {firstMoveTimer}s
             </FirstMoveTimerValue>
             <span style={{ color: token.colorText }}>
-              {isMyFirstMove ? t("yourTurn") : t("opponentTurn")}
+              {isPreviewPhase
+                ? t("previewPhase")
+                : isMyFirstMove
+                  ? t("yourTurn")
+                  : t("opponentTurn")}
             </span>
           </PlayerTimerRow>
         </FirstMoveTimerContainer>

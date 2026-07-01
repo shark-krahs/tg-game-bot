@@ -83,6 +83,7 @@ const SavedGames: React.FC = () => {
     const stats: Record<string, GameStats> = {
       pentago: { bullet: 0, blitz: 0, rapid: 0, classical: 0, total: 0 },
       tetris: { bullet: 0, blitz: 0, rapid: 0, classical: 0, total: 0 },
+      fifteen: { bullet: 0, blitz: 0, rapid: 0, classical: 0, total: 0 },
     };
 
     savedGames.forEach((game) => {
@@ -113,6 +114,10 @@ const SavedGames: React.FC = () => {
           if (increment === 5) stats[gameType].bullet++;
           else if (increment === 8) stats[gameType].blitz++;
           else if (increment === 11) stats[gameType].rapid++;
+          else stats[gameType].classical++;
+        } else if (gameType === "fifteen") {
+          if (initialMinutes === 0 && increment === 0)
+            stats[gameType].bullet++;
           else stats[gameType].classical++;
         }
       }
@@ -157,6 +162,13 @@ const SavedGames: React.FC = () => {
             return increment === 11;
           case "classical":
             return increment === 12;
+          default:
+            return false;
+        }
+      } else if (gameType === "fifteen") {
+        switch (timeCategory) {
+          case "bullet":
+            return initialMinutes === 0 && increment === 0;
           default:
             return false;
         }
@@ -329,12 +341,15 @@ const SavedGames: React.FC = () => {
       <Collapse defaultActiveKey={[]} ghost>
         {renderGamePanel("pentago", t("gamePentago"))}
         {renderGamePanel("tetris", t("gameTetris"))}
+        {renderGamePanel("fifteen", t("gameFifteen"))}
       </Collapse>
 
       {(gameStats.pentago?.total === 0 ||
         gameStats.pentago?.total === undefined) &&
         (gameStats.tetris?.total === 0 ||
-          gameStats.tetris?.total === undefined) && (
+          gameStats.tetris?.total === undefined) &&
+        (gameStats.fifteen?.total === 0 ||
+          gameStats.fifteen?.total === undefined) && (
           <div style={{ textAlign: "center", padding: "40px", color: "#999" }}>
             <HistoryOutlined
               style={{ fontSize: "48px", marginBottom: "16px" }}

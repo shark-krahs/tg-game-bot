@@ -4,13 +4,7 @@ import { Location, NavigateFunction } from "react-router-dom";
 import { ChatMessage, GameStatus, Player, User } from "../types";
 import { buildWsApiBaseUrl } from "../utils/url";
 
-interface TetrisBoardState {
-  grid: number[][];
-  width: number;
-  height: number;
-  next_pieces: string[];
-  scores: number[];
-}
+type GameBoardState = any;
 
 interface UseWebSocketReturn {
   connected: boolean;
@@ -18,7 +12,7 @@ interface UseWebSocketReturn {
   error: string | null;
 
   board: (number | null)[][] | null;
-  board_state: TetrisBoardState | null;
+  board_state: GameBoardState | null;
   game_type: string;
   players: Player[];
   turn: number;
@@ -54,7 +48,7 @@ export function useWebSocket(
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   const [board, setBoard] = useState<(number | null)[][] | null>(null);
-  const [board_state, setBoardState] = useState<TetrisBoardState | null>(null);
+  const [board_state, setBoardState] = useState<GameBoardState | null>(null);
   const [game_type, setGameType] = useState<string>("pentago");
   const [players, setPlayers] = useState<Player[]>([]);
   const [status, setStatus] = useState<GameStatus | "disconnected">(

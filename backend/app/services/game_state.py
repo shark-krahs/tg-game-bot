@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import uuid
+from datetime import datetime
 from typing import Dict, Any, Optional
 
 from backend.app.games.base import GameState, TimeControl
@@ -81,6 +82,10 @@ async def broadcast_state(game_id: str, game_state: GameState):
         game_id: The game identifier
         game_state: GameState object
     """
+    if game_state.game_type == "fifteen":
+        await _broadcast_fifteen_state(game_id, game_state)
+        return
+
     state = {
         "type": "state",
         "game_type": game_state.game_type,
@@ -114,7 +119,7 @@ async def broadcast_state(game_id: str, game_state: GameState):
     # Handle first move timer
     if game_state.status == "first_move":
         state["first_move_timer"] = game_state.first_move_timer or 0
-        state["first_move_player"] = game_state.first_move_player or 0
+        state["first_move_player"] = game_state.first_move_player
 
     # Handle disconnection timer (only for non-Tetris games)
     if game_state.status == "disconnect_wait" and game_state.game_type != "tetris":
@@ -122,6 +127,99 @@ async def broadcast_state(game_id: str, game_state: GameState):
         state["disconnected_player"] = game_state.disconnected_player
 
     await broadcast_to_game(game_id, state)
+
+
+async def _broadcast_fifteen_state(game_id: str, game_state: GameState):
+    from backend.app.games.fifteen.board import FifteenBoard
+    from backend.app.services.bot_manager import is_bot_player
+
+    connections = game_connections.get(game_id, {})
+    if not connections:
+        return
+
+    board_helper = FifteenBoard()
+    progress = board_helper.calculate_progress(game_state.board_state)
+    solve_times = game_state.board_state.get(
+        "solve_times", [None] * len(game_state.players)
+    )
+    started_at = getattr(game_state, "started_at", None)
+    elapsed = []
+    for idx in range(len(game_state.players)):
+        if solve_times[idx] is not None:
+            elapsed.append(solve_times[idx])
+        elif started_at:
+            elapsed.append((datetime.now() - started_at).total_seconds())
+        else:
+            elapsed.append(0.0)
+
+    bot_count = sum(1 for p in game_state.players if is_bot_player(p))
+    ready_count = len(connections) + bot_count
+    reveal_board = (
+        ready_count >= len(game_state.players) and game_state.status != "waiting"
+    )
+
+    base_state = {
+        "type": "state",
+        "game_type": game_state.game_type,
+        "players": [
+            {
+                "id": p["id"],
+                "name": p.get("name"),
+                "color": p.get("color"),
+                "remaining": game_state.time_remaining[i],
+            }
+            for i, p in enumerate(game_state.players)
+        ],
+        "status": game_state.status,
+        "current_player": game_state.current_player,
+        "winner": game_state.winner,
+        "chat": getattr(game_state, "chat_history", []),
+    }
+
+    disconnected = []
+    for user_id, ws in connections.items():
+        player_index = next(
+            (
+                i
+                for i, p in enumerate(game_state.players)
+                if p.get("user_id") == user_id
+            ),
+            None,
+        )
+        if player_index is None:
+            continue
+
+        state = dict(base_state)
+        state["board"] = (
+            game_state.board_state["boards"][player_index] if reveal_board else None
+        )
+        state["board_state"] = {
+            "size": game_state.board_state.get("size", 4),
+            "progress": progress,
+            "elapsed": elapsed,
+            "solve_times": solve_times,
+        }
+
+        if game_state.status == "first_move":
+            state["first_move_timer"] = game_state.first_move_timer or 0
+            state["first_move_player"] = game_state.first_move_player
+
+        if game_state.status == "disconnect_wait":
+            state["disconnect_timer"] = game_state.disconnect_timer or 0
+            state["disconnected_player"] = game_state.disconnected_player
+
+        try:
+            await ws.send_text(json.dumps(state))
+        except Exception as e:
+            logger.debug(f"Failed to send to {user_id} in {game_id}: {e}")
+            disconnected.append(user_id)
+
+    for user_id in disconnected:
+        if user_id in connections:
+            del connections[user_id]
+
+    if not connections and game_id in game_connections:
+        del game_connections[game_id]
 
 
 async def create_matched_game(
@@ -180,9 +278,12 @@ async def create_matched_game(
             if is_bot_player(player):
                 player["difficulty"] = bot_difficulty
 
-    time_control_obj = TimeControl(
-        type="move_time", initial_time=total_time, increment=increment
-    )
+    if game_type == "fifteen":
+        time_control_obj = TimeControl(type="untimed", initial_time=0, increment=0)
+    else:
+        time_control_obj = TimeControl(
+            type="move_time", initial_time=total_time, increment=increment
+        )
 
     # Create game using GameEngine
     game_state = await game_engine.create_game(
@@ -314,6 +415,19 @@ async def handle_player_join(
 
     # Add to connections
     await add_player_to_game(game_id, user_id, websocket)
+
+    if game_state.game_type == "fifteen" and game_state.status == "waiting":
+        from backend.app.services.bot_manager import is_bot_player
+
+        connected_count = len(game_connections.get(game_id, {}))
+        bot_count = sum(1 for p in game_state.players if is_bot_player(p))
+        if connected_count + bot_count >= len(game_state.players):
+            game_state.status = "first_move"
+            game_state.first_move_timer = 10.0
+            game_state.first_move_player = None
+            logger.info(
+                f"Game {game_id} Fifteen preview started (10s) after players connected"
+            )
 
     # Send current game state
     await broadcast_state(game_id, game_state)

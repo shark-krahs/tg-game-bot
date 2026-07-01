@@ -3,7 +3,9 @@ Base game engine interfaces and shared functionality.
 """
 
 import asyncio
+import json
 import logging
+from datetime import datetime
 from typing import Dict, Any, Optional, List, Protocol
 
 from backend.app.games import GameFactory
@@ -51,6 +53,99 @@ async def broadcast_state(game_id: str, game_state: GameState):
     """
     from backend.app.services.game_state import broadcast_to_game
 
+    if game_state.game_type == "fifteen":
+        from backend.app.games.fifteen.board import FifteenBoard
+        from backend.app.services.game_state import game_connections
+
+        connections = game_connections.get(game_id, {})
+        if not connections:
+            return
+
+        board_helper = FifteenBoard()
+        progress = board_helper.calculate_progress(game_state.board_state)
+        solve_times = game_state.board_state.get(
+            "solve_times", [None] * len(game_state.players)
+        )
+        started_at = getattr(game_state, "started_at", None)
+        elapsed = []
+        for idx in range(len(game_state.players)):
+            if solve_times[idx] is not None:
+                elapsed.append(solve_times[idx])
+            elif started_at:
+                elapsed.append((datetime.now() - started_at).total_seconds())
+            else:
+                elapsed.append(0.0)
+
+        bot_count = sum(1 for p in game_state.players if is_bot_player(p))
+        ready_count = len(connections) + bot_count
+        reveal_board = (
+            ready_count >= len(game_state.players) and game_state.status != "waiting"
+        )
+
+        base_state = {
+            "type": "state",
+            "game_type": game_state.game_type,
+            "players": [
+                {
+                    "id": p["id"],
+                    "name": p.get("name"),
+                    "color": p.get("color"),
+                    "remaining": game_state.time_remaining[i],
+                }
+                for i, p in enumerate(game_state.players)
+            ],
+            "status": game_state.status,
+            "current_player": game_state.current_player,
+            "winner": game_state.winner,
+        }
+
+        disconnected = []
+        for user_id, ws in connections.items():
+            player_index = next(
+                (
+                    i
+                    for i, p in enumerate(game_state.players)
+                    if p.get("user_id") == user_id
+                ),
+                None,
+            )
+            if player_index is None:
+                continue
+
+            state = dict(base_state)
+            state["board"] = (
+                game_state.board_state["boards"][player_index] if reveal_board else None
+            )
+            state["board_state"] = {
+                "size": game_state.board_state.get("size", 4),
+                "progress": progress,
+                "elapsed": elapsed,
+                "solve_times": solve_times,
+            }
+
+            if game_state.status == "first_move":
+                state["first_move_timer"] = game_state.first_move_timer or 0
+                state["first_move_player"] = game_state.first_move_player
+
+            if game_state.status == "disconnect_wait":
+                state["disconnect_timer"] = game_state.disconnect_timer or 0
+                state["disconnected_player"] = game_state.disconnected_player
+
+            try:
+                await ws.send_text(json.dumps(state))
+            except Exception as e:
+                logger.debug(f"Failed to send to {user_id} in {game_id}: {e}")
+                disconnected.append(user_id)
+
+        for user_id in disconnected:
+            if user_id in connections:
+                del connections[user_id]
+
+        if not connections and game_id in game_connections:
+            del game_connections[game_id]
+
+        return
+
     state = {
         "type": "state",
         "game_type": game_state.game_type,
@@ -87,7 +182,7 @@ async def broadcast_state(game_id: str, game_state: GameState):
     # Handle first move timer
     if game_state.status == "first_move":
         state["first_move_timer"] = game_state.first_move_timer or 0
-        state["first_move_player"] = game_state.first_move_player or 0
+        state["first_move_player"] = game_state.first_move_player
 
     # Handle move timer for Tetris (send current player's remaining time as first_move_timer)
     elif game_state.game_type == "tetris" and game_state.status == "playing":
@@ -393,14 +488,21 @@ class GameEngine:
             self.active_games[game_id] = new_state
             await broadcast_state(game_id, new_state)
 
-            # Schedule bot move if it's bot's turn
+            # Schedule bot move if applicable
             if any(is_bot_player(player) for player in new_state.players):
-                bot_player = new_state.players[new_state.current_player]
-                if is_bot_player(bot_player):
-                    difficulty = bot_player.get("difficulty", 1)
-                    asyncio.create_task(
-                        schedule_bot_move(new_state, game_id, difficulty, self)
-                    )
+                if new_state.game_type == "fifteen":
+                    if is_bot_player(new_state.players[player_id]):
+                        difficulty = new_state.players[player_id].get("difficulty", 1)
+                        asyncio.create_task(
+                            schedule_bot_move(new_state, game_id, difficulty, self)
+                        )
+                else:
+                    bot_player = new_state.players[new_state.current_player]
+                    if is_bot_player(bot_player):
+                        difficulty = bot_player.get("difficulty", 1)
+                        asyncio.create_task(
+                            schedule_bot_move(new_state, game_id, difficulty, self)
+                        )
 
         return valid
 
@@ -435,6 +537,9 @@ class GameEngine:
                     logger.info(
                         f"Game {game_id} Tetris started directly in playing mode"
                     )
+                elif game_state.game_type == "fifteen":
+                    # Fifteen starts once both players are connected
+                    pass
                 else:
                     # For other games, use first_move phase
                     game_state.status = "first_move"
@@ -447,23 +552,50 @@ class GameEngine:
             # Handle first move timer (only for non-Tetris games)
             if game_state.status == "first_move":
                 game_state.first_move_timer -= 1
-                if game_state.first_move_timer <= 0:
-                    # First move timeout - current player loses
-                    opponent = (game_state.current_player + 1) % len(game_state.players)
-                    game_state.winner = game_state.players[opponent]["name"]
-                    game_state.status = "finished"
-                    logger.info(
-                        f"Game {game_id} first move timeout, player {game_state.first_move_player} loses"
-                    )
+                if game_state.game_type == "fifteen":
+                    if game_state.first_move_timer <= 0:
+                        game_state.status = "playing"
+                        game_state.first_move_timer = None
+                        game_state.first_move_player = None
+                        game_state.started_at = datetime.now()
+                        logger.info(
+                            f"Game {game_id} Fifteen preview complete, starting play"
+                        )
+                        if (
+                            any(is_bot_player(player) for player in game_state.players)
+                            and not getattr(game_state, "bot_started", False)
+                        ):
+                            bot_player = next(
+                                p for p in game_state.players if is_bot_player(p)
+                            )
+                            difficulty = bot_player.get("difficulty", 1)
+                            game_state.bot_started = True
+                            asyncio.create_task(
+                                schedule_bot_move(
+                                    game_state, game_id, difficulty, self
+                                )
+                            )
                     await broadcast_state(game_id, game_state)
-                    await self._cleanup_finished_game(game_id, game_state)
-                    break
-                await broadcast_state(game_id, game_state)
+                else:
+                    if game_state.first_move_timer <= 0:
+                        # First move timeout - current player loses
+                        opponent = (game_state.current_player + 1) % len(
+                            game_state.players
+                        )
+                        game_state.winner = game_state.players[opponent]["name"]
+                        game_state.status = "finished"
+                        logger.info(
+                            f"Game {game_id} first move timeout, player {game_state.first_move_player} loses"
+                        )
+                        await broadcast_state(game_id, game_state)
+                        await self._cleanup_finished_game(game_id, game_state)
+                        break
+                    await broadcast_state(game_id, game_state)
 
             # Handle playing mode games (Pentago timer)
             elif (
                 game_state.status in ["playing", "disconnect_wait"]
-                and game_state.game_type != "tetris"
+                and game_state.game_type not in ["tetris", "fifteen"]
             ):
                 # Only for non-Tetris games
                 logger.info(

@@ -41,6 +41,11 @@ const PlayerRatings: React.FC<PlayerRatingsProps> = ({ user }) => {
   const tetrisRapid = getRating("tetris_rapid");
   const tetrisClassical = getRating("tetris_classical");
 
+  const fifteenBullet = getRating("fifteen_bullet");
+  const fifteenBlitz = getRating("fifteen_blitz");
+  const fifteenRapid = getRating("fifteen_rapid");
+  const fifteenClassical = getRating("fifteen_classical");
+
   const items = [
     {
       key: "pentago",
@@ -292,6 +297,135 @@ const PlayerRatings: React.FC<PlayerRatingsProps> = ({ user }) => {
                   <br />
                   <Typography.Text type="secondary" style={{ fontSize: 10 }}>
                     {tetrisClassical.games} {t("games")}
+                  </Typography.Text>
+                </div>
+              </div>
+            </Card>
+          </Col>
+        </Row>
+      ),
+    },
+    {
+      key: "fifteen",
+      label: t("ratingsTitle", { game: t("gameFifteen") }),
+      children: (
+        <Row gutter={16}>
+          <Col xs={12} sm={6}>
+            <Card size="small" style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <FireOutlined style={{ color: "#ff4d4f", fontSize: 24 }} />
+                <div>
+                  <Typography.Text
+                    style={{ fontSize: 12, whiteSpace: "nowrap" }}
+                  >
+                    {t("bulletRatings")}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text strong style={{ fontSize: 20 }}>
+                    {fifteenBullet.rating}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+                    {fifteenBullet.games} {t("games")}
+                  </Typography.Text>
+                </div>
+              </div>
+            </Card>
+          </Col>
+
+          <Col xs={12} sm={6}>
+            <Card size="small" style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <ClockCircleOutlined
+                  style={{ color: "#faad14", fontSize: 24 }}
+                />
+                <div>
+                  <Typography.Text
+                    style={{ fontSize: 12, whiteSpace: "nowrap" }}
+                  >
+                    {t("blitzRatings")}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text strong style={{ fontSize: 20 }}>
+                    {fifteenBlitz.rating}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+                    {fifteenBlitz.games} {t("games")}
+                  </Typography.Text>
+                </div>
+              </div>
+            </Card>
+          </Col>
+
+          <Col xs={12} sm={6}>
+            <Card size="small" style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <TrophyOutlined style={{ color: "#52c41a", fontSize: 24 }} />
+                <div>
+                  <Typography.Text
+                    style={{ fontSize: 12, whiteSpace: "nowrap" }}
+                  >
+                    {t("rapidRatings")}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text strong style={{ fontSize: 20 }}>
+                    {fifteenRapid.rating}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+                    {fifteenRapid.games} {t("games")}
+                  </Typography.Text>
+                </div>
+              </div>
+            </Card>
+          </Col>
+
+          <Col xs={12} sm={6}>
+            <Card size="small" style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <CrownOutlined style={{ color: "#722ed1", fontSize: 24 }} />
+                <div>
+                  <Typography.Text
+                    style={{ fontSize: 12, whiteSpace: "nowrap" }}
+                  >
+                    {t("classicalRatings")}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text strong style={{ fontSize: 20 }}>
+                    {fifteenClassical.rating}
+                  </Typography.Text>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 10 }}>
+                    {fifteenClassical.games} {t("games")}
                   </Typography.Text>
                 </div>
               </div>

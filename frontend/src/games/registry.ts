@@ -1,6 +1,7 @@
 import { GameEngine } from "../types";
 import { PentagoEngine } from "./pentago/PentagoEngine";
 import { TetrisEngine } from "./tetris/TetrisEngine";
+import { FifteenEngine } from "./fifteen/FifteenEngine";
 
 // Registry for all game engines
 export const gameEngines: Record<string, GameEngine> = {};
@@ -23,3 +24,4 @@ export function getAvailableGameTypes(): string[] {
 // Initialize game engines
 registerGameEngine(new PentagoEngine());
 registerGameEngine(new TetrisEngine());
+registerGameEngine(new FifteenEngine());

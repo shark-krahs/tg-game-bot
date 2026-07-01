@@ -34,6 +34,7 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
   const [customEnabled, setCustomEnabled] = useState<Record<string, boolean>>({
     pentago: false,
     tetris: false,
+    fifteen: false,
   });
 
   const generateLabel = (
@@ -49,6 +50,8 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
       timePart = `(${initial} ${t("minsTotal")})`;
     } else if (initial === 0 && increment > 0) {
       timePart = `(${increment} ${t("secsPerMove")})`;
+    } else if (initial === 0 && increment === 0) {
+      timePart = `(${t("noTimeControl")})`;
     }
 
     const ratedPart = rated ? ` - ${t("rated")}` : "";
@@ -74,6 +77,14 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
             classical: { initial: 0, increment: 12 },
             custom: { initial: 0, increment: 7 },
           };
+        case "fifteen":
+          return {
+            bullet: { initial: 0, increment: 0 },
+            blitz: { initial: 0, increment: 0 },
+            rapid: { initial: 0, increment: 0 },
+            classical: { initial: 0, increment: 0 },
+            custom: { initial: 0, increment: 0 },
+          };
         default:
           return {
             bullet: { initial: 2, increment: 1 },
@@ -86,6 +97,8 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
     };
 
     const defaults = getDefaults(gameType);
+    const casualInitial = gameType === "fifteen" ? 0 : 2;
+    const casualIncrement = 0;
 
     return (
       <Panel
@@ -112,8 +125,8 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
             label={t("bullet")}
             iconStr="play"
             gameType={gameType}
-            initial={2}
-            increment={0}
+            initial={casualInitial}
+            increment={casualIncrement}
             rated={false}
             onJoinQueue={onJoinQueue}
           />
@@ -169,30 +182,34 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
                 </Col>
               </Row>
 
-              <Divider />
-              <Checkbox
-                checked={customEnabled[gameType] || false}
-                onChange={(e) =>
-                  setCustomEnabled((prev) => ({
-                    ...prev,
-                    [gameType]: e.target.checked,
-                  }))
-                }
-              >
-                {t("customTimeControl")}
-              </Checkbox>
+              {gameType !== "fifteen" && (
+                <>
+                  <Divider />
+                  <Checkbox
+                    checked={customEnabled[gameType] || false}
+                    onChange={(e) =>
+                      setCustomEnabled((prev) => ({
+                        ...prev,
+                        [gameType]: e.target.checked,
+                      }))
+                    }
+                  >
+                    {t("customTimeControl")}
+                  </Checkbox>
 
-              {customEnabled[gameType] && (
-                <CustomGameModeSelector
-                  gameType={gameType}
-                  showInitial={gameType === "pentago"}
-                  showIncrement={
-                    gameType === "pentago" || gameType === "tetris"
-                  }
-                  defaultInitial={defaults.custom.initial}
-                  defaultIncrement={defaults.custom.increment}
-                  onJoinQueue={onJoinQueue}
-                />
+                  {customEnabled[gameType] && (
+                    <CustomGameModeSelector
+                      gameType={gameType}
+                      showInitial={gameType === "pentago"}
+                      showIncrement={
+                        gameType === "pentago" || gameType === "tetris"
+                      }
+                      defaultInitial={defaults.custom.initial}
+                      defaultIncrement={defaults.custom.increment}
+                      onJoinQueue={onJoinQueue}
+                    />
+                  )}
+                </>
               )}
             </>
           )}
@@ -208,6 +225,7 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
       <Collapse defaultActiveKey={[]} ghost>
         {renderGamePanel("pentago", t("gamePentago"))}
         {renderGamePanel("tetris", t("gameTetris"))}
+        {renderGamePanel("fifteen", t("gameFifteen"))}
       </Collapse>
 
       {!user && (
@@ -228,6 +246,14 @@ const LobbyGameSelector: React.FC<LobbyGameSelectorProps> = ({
               gameType="tetris"
               initial={0}
               increment={11}
+              rated={false}
+              onJoinQueue={onJoinQueue}
+            />
+            <GameModeSelector
+              label={`${t("gameFifteen")} ${t("unrated")}`}
+              gameType="fifteen"
+              initial={0}
+              increment={0}
               rated={false}
               onJoinQueue={onJoinQueue}
             />

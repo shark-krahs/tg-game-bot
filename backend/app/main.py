@@ -32,9 +32,11 @@ async def lifespan(app: FastAPI):
         from backend.app.games.base import GameFactory
         from backend.app.games.pentago.logic import PentagoGame
         from backend.app.games.tetris.logic import TetrisGame
+        from backend.app.games.fifteen.logic import FifteenGame
 
         GameFactory.register_game("pentago", PentagoGame)
         GameFactory.register_game("tetris", TetrisGame)
+        GameFactory.register_game("fifteen", FifteenGame)
 
         logger.info(f"Registered games: {GameFactory.get_available_games()}")
 

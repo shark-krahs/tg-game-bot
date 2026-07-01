@@ -43,6 +43,8 @@
   "rated": "Рейтинговая",
   "gamePentago": "Пентаго",
   "gameTetris": "Тетрис",
+  "gameFifteen": "Пятнашки",
+  "noTimeControl": "Без контроля времени",
   "gameHistory": "История игр",
   "yourSavedGames": "Ваши сохраненные игры",
   "noSavedGames": "Сохраненных игр пока нет",

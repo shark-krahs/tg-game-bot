@@ -52,11 +52,15 @@ def build_bot_profile(player_rating: float, game_type: str) -> Dict[str, Any]:
 
 
 def select_bot_move(
-    game_state: GameState, difficulty: int, think_budget: float
+    game_state: GameState,
+    difficulty: int,
+    think_budget: float,
+    player_id: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     """Select a bot move based on game state and difficulty."""
     logic = GameFactory.create_game_logic(game_state.game_type)
-    valid_moves = logic.get_valid_moves(game_state, game_state.current_player)
+    active_player = game_state.current_player if player_id is None else player_id
+    valid_moves = logic.get_valid_moves(game_state, active_player)
     if not valid_moves:
         return None
 
@@ -65,6 +69,8 @@ def select_bot_move(
         return _select_pentago_move(game_state, valid_moves, difficulty, think_budget)
     if game_state.game_type == "tetris":
         return _select_tetris_move(game_state, valid_moves, difficulty)
+    if game_state.game_type == "fifteen":
+        return _select_fifteen_move(game_state, valid_moves, difficulty, active_player)
 
     return random.choice(valid_moves)
 
@@ -286,6 +292,30 @@ def _select_tetris_move(
     return random.choice(best_moves) if best_moves else random.choice(moves)
 
 
+def _select_fifteen_move(
+    game_state: GameState, moves: list, difficulty: int, player_id: int
+) -> Dict[str, Any]:
+    if difficulty <= 2:
+        return random.choice(moves)
+
+    from backend.app.games.fifteen.board import FifteenBoard
+
+    board = FifteenBoard()
+    best_moves = []
+    best_score = None
+
+    for move in moves:
+        next_state = board.apply_move(game_state.board_state, move, player_id)
+        progress = board.calculate_progress(next_state)[player_id]
+        if best_score is None or progress > best_score:
+            best_score = progress
+            best_moves = [move]
+        elif progress == best_score:
+            best_moves.append(move)
+
+    return random.choice(best_moves) if best_moves else random.choice(moves)
+
+
 def _estimate_stack_height(grid: list) -> int:
     height = 0
     for y in range(len(grid)):
@@ -311,20 +341,41 @@ async def schedule_bot_move(
     if latest_state.status not in ["first_move", "playing", "disconnect_wait"]:
         return
 
-    if latest_state.current_player >= len(latest_state.players):
-        return
-
-    if not is_bot_player(latest_state.players[latest_state.current_player]):
-        return
-
-    if latest_state.game_type == "tetris":
-        await _play_tetris_turn(latest_state, game_id, difficulty, selected_engine)
-    else:
+    if latest_state.game_type == "fifteen":
+        if latest_state.status != "playing":
+            return
+        bot_index = next(
+            (
+                i
+                for i, player in enumerate(latest_state.players)
+                if is_bot_player(player)
+            ),
+            None,
+        )
+        if bot_index is None:
+            return
         think_budget = _calculate_think_budget(latest_state)
-        move = select_bot_move(latest_state, difficulty, think_budget)
+        move = select_bot_move(latest_state, difficulty, think_budget, bot_index)
         if move is None:
             return
-        await selected_engine.process_move(game_id, latest_state.current_player, move)
+        await selected_engine.process_move(game_id, bot_index, move)
+    else:
+        if latest_state.current_player >= len(latest_state.players):
+            return
+
+        if not is_bot_player(latest_state.players[latest_state.current_player]):
+            return
+
+        if latest_state.game_type == "tetris":
+            await _play_tetris_turn(latest_state, game_id, difficulty, selected_engine)
+        else:
+            think_budget = _calculate_think_budget(latest_state)
+            move = select_bot_move(latest_state, difficulty, think_budget)
+            if move is None:
+                return
+            await selected_engine.process_move(
+                game_id, latest_state.current_player, move
+            )
 
     logger.info(
         "Bot move executed",

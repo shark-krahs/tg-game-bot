@@ -162,6 +162,12 @@ const GameReplay: React.FC = () => {
       currentBoardState.grid
     ) {
       board = currentBoardState.grid;
+    } else if (
+      savedGame.game_type === "fifteen" &&
+      currentBoardState &&
+      currentBoardState.boards
+    ) {
+      board = currentBoardState.boards[0] || [];
     }
 
     return {
@@ -198,6 +204,16 @@ const GameReplay: React.FC = () => {
         falling_piece: null,
         held_piece: null,
         can_hold: true,
+      };
+    } else if (gameType === "fifteen") {
+      const emptyBoard = Array(4)
+        .fill(null)
+        .map(() => Array(4).fill(null));
+      return {
+        size: 4,
+        goal: [],
+        boards: [emptyBoard, emptyBoard],
+        solve_times: [null, null],
       };
     }
     return {};
